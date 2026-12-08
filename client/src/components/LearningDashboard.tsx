@@ -1,4 +1,4 @@
-import { nextIntroStep } from "@shared/intro-progress";
+import { nextStep, nextStepTopic } from "@shared/next-step";
 import { CatchUpPace } from "./CatchUpPace";
 import { progressEvidence } from "@shared/progress-evidence";
 import { WeeklyStudyPlan } from "./WeeklyStudyPlan";
@@ -50,12 +50,9 @@ export function LearningDashboard({
   const plan = makePlan(state);
   const evidence = progressEvidence(state);
   const done = plan.topics.filter(topic => topic.done).length;
-  const next = plan.topics.find(
-    topic =>
-      !topic.done &&
-      topic.prerequisites.every(id => state.completed.includes(id))
-  );
-  const intro = nextIntroStep(state);
+  const step = nextStep(state, plan);
+  const next = nextStepTopic(step);
+  const intro = step.kind === "basics" ? step.step : null;
   const first = intro !== null;
   const foundations = intro === "foundations";
   const week = dashboardWeek(state);
@@ -63,6 +60,9 @@ export function LearningDashboard({
   const review = plan.topics.find(topic =>
     state.reviewTopics.includes(topic.id)
   );
+  // Round done and goal first, then subtract, so the three figures always add up.
+  const roundedDone = Math.round(week.minutes / 6) * 6;
+  const roundedTarget = Math.round(week.target / 6) * 6;
   const formatTime = (minutes: number) =>
     `${Math.round((minutes / 60) * 10) / 10} ${t("h", "س")}`;
   return (
@@ -124,6 +124,11 @@ export function LearningDashboard({
                       "Start with a small table and one question. We’ll guide you through it.",
                       "ابدأ بجدول صغير وسؤال واحد. سنرشدك خطوة بخطوة."
                     )
+                  : step.kind === "review"
+                    ? t(
+                        "Revisit this topic, then practise it again before moving on.",
+                        "راجع هذا الموضوع ثم طبّقه مرة أخرى قبل أن تتابع."
+                      )
                   : next
                     ? t(
                         "Pick up the next topic in your path, then put it into practice.",
@@ -171,7 +176,7 @@ export function LearningDashboard({
           </div>
           <p>{t("A little progress, regularly.", "تقدم بسيط، باستمرار.")}</p>
           <div className="learning-week-total">
-            <strong>{formatTime(week.minutes)}</strong>
+            <strong>{formatTime(roundedDone)}</strong>
             <span>/ {formatTime(week.target)}</span>
           </div>
           <progress
@@ -180,8 +185,8 @@ export function LearningDashboard({
             aria-label={t("Weekly learning goal", "هدف التعلم الأسبوعي")}
           />
           <p>
-            {week.remaining
-              ? `${formatTime(week.remaining)} ${t("left to reach your goal", "لتحقيق هدفك")}`
+            {roundedTarget > roundedDone
+              ? `${formatTime(roundedTarget - roundedDone)} ${t("left to reach your goal", "لتحقيق هدفك")}`
               : t(
                   "Weekly goal reached. Well done!",
                   "حققت هدف الأسبوع. أحسنت!"
@@ -193,8 +198,8 @@ export function LearningDashboard({
           </button>
           <small>
             {t(
-              "Based on logged study sessions · resets Monday",
-              "بناءً على جلسات الدراسة المسجلة · يبدأ الاثنين"
+              "Lessons and checked exercises count automatically · resets Monday",
+              "الدروس والتمارين المصححة تُحتسب تلقائياً · يبدأ الاثنين"
             )}
           </small>
         </aside>
