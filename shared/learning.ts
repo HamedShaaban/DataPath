@@ -206,6 +206,7 @@ export const learningStateSchema = z.object({
       z.object({
         date: z.string().datetime(),
         minutes: z.number().int().min(1).max(480),
+        source: z.enum(["manual", "auto"]).optional(),
       })
     )
     .max(365),

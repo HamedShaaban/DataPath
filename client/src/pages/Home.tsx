@@ -1,6 +1,8 @@
 import { GuidedSetup } from "@/components/GuidedSetup";
 import { progressEvidence } from "@shared/progress-evidence";
 import { nextIntroStep } from "@shared/intro-progress";
+import { nextStep, nextStepTopic } from "@shared/next-step";
+import { withAutoTime } from "@shared/auto-time";
 import { ProjectBlueprint } from "../components/ProjectBlueprint";
 import { applyCatchUp } from "@shared/catch-up";
 import { suggestPace } from "@shared/pace";
@@ -360,7 +362,9 @@ export default function Home() {
   const update = (fn: (s: LearningState) => LearningState) => {
     if (updateEpoch !== workspaceEpoch.current) return;
     setState(current =>
-      updateEpoch === workspaceEpoch.current ? fn(current) : current
+      updateEpoch === workspaceEpoch.current
+        ? withAutoTime(current, fn(current))
+        : current
     );
     setDirty(true);
   };
@@ -449,9 +453,8 @@ export default function Home() {
   const percent = plan.topics.length
     ? Math.round((completed / plan.topics.length) * 100)
     : 100;
-  const next = plan.topics.find(
-    t => !t.done && t.prerequisites.every(id => state.completed.includes(id))
-  );
+  const step = nextStep(state, plan);
+  const next = nextStepTopic(step);
   const requiredIds = Object.keys(plan.required);
   const resourceSearch = search.trim().toLowerCase();
   const matchingResourceIds = requiredIds.filter(id =>
@@ -989,15 +992,16 @@ export default function Home() {
                       <div className="roadmap-overview-stats"><span><strong>{requiredIds.length}</strong> {t("skill areas", "مجالات مهارية")}</span><span><strong>{completed}/{plan.topics.length}</strong> {t("topics completed", "موضوعات مكتملة")}</span><span><strong>{plan.remainingHours}</strong> {t("hours left · estimated", "ساعات متبقية · تقديرياً")}</span></div>
                     </div>
                     <div className="roadmap-next-step">
-                      <span className="eyebrow">{next ? t("RECOMMENDED NEXT", "الخطوة المقترحة") : t("PUT IT TOGETHER", "اجمع مهاراتك")}</span>
-                      <h3>{next ? txt(next.title) : t("Your portfolio project", "مشروع ملف أعمالك")}</h3>
-                      <p>{next ? txt(skillById[next.skillId].title) : t("Apply your learning to a real scenario.", "طبّق ما تعلمته على سيناريو عملي.")}</p>
+                      <span className="eyebrow">{step.kind === "basics" ? t("START HERE", "ابدأ من هنا") : step.kind === "review" ? t("REVIEW NEXT", "راجع أولاً") : next ? t("RECOMMENDED NEXT", "الخطوة المقترحة") : t("PUT IT TOGETHER", "اجمع مهاراتك")}</span>
+                      <h3>{step.kind === "complete" ? t("Your portfolio project", "مشروع ملف أعمالك") : txt(step.title)}</h3>
+                      <p>{step.kind === "basics" ? t("Guided basics on your Overview, no code needed.", "أساسيات موجّهة في صفحتك الرئيسية، دون برمجة.") : next ? txt(skillById[next.skillId].title) : t("Apply your learning to a real scenario.", "طبّق ما تعلمته على سيناريو عملي.")}</p>
                       <button className="primary" onClick={() => {
+                        if (step.kind === "basics") { setPage("dashboard"); requestAnimationFrame(() => { const element = document.getElementById(step.step === "foundations" ? "dashboard-foundations" : "dashboard-basics"); element?.scrollIntoView({ block: "start" }); element?.focus(); }); return; }
                         if (!next) { setPage("projects"); return; }
                         setSelectedSkill(next.skillId); setLessonTarget(next.id);
                         const element = document.getElementById(`lesson-${next.id}`) as HTMLDetailsElement | null;
                         if (element) { const levelGroup = element.closest<HTMLDetailsElement>(".roadmap-level"); if (levelGroup) levelGroup.open = true; element.open = true; element.scrollIntoView({ block: "center" }); element.querySelector("summary")?.focus(); }
-                      }}>{next ? t("Open next lesson", "افتح الدرس التالي") : t("Open project", "افتح المشروع")} <ArrowRight size={16} /></button>
+                      }}>{step.kind === "basics" ? t("Continue the basics", "تابع الأساسيات") : next ? t("Open next lesson", "افتح الدرس التالي") : t("Open project", "افتح المشروع")} <ArrowRight size={16} /></button>
                     </div>
                   </section>
                   <details className="roadmap-plan-details">
@@ -2710,12 +2714,12 @@ export default function Home() {
                   <div className="coach-reply">
                     <strong>{t("Your next step", "خطوتك التالية")}</strong>
                     <p>
-                      {next
-                        ? txt(next.title)
-                        : t(
+                      {step.kind === "complete"
+                        ? t(
                             "Validate your knowledge with your portfolio project.",
                             "تحقق من معرفتك بمشروع معرض الأعمال."
-                          )}
+                          )
+                        : txt(step.title)}
                     </p>
                     <p>
                       {t(
@@ -2922,8 +2926,10 @@ export default function Home() {
                     </span>
                     <h2>{t("Log a study session", "سجل جلسة تعلم")}</h2>
                     <p>
-                      Record focused learning time after you finish. This only
-                      tracks time you enter yourself.
+                      {t(
+                        "Guided lessons and checked exercises are counted automatically. Log any other focused study time here.",
+                        "تُحتسب الدروس الموجّهة والتمارين المصححة تلقائياً. سجّل هنا أي وقت دراسة آخر."
+                      )}
                     </p>
                     <form
                       className="session-form"
@@ -2936,7 +2942,7 @@ export default function Home() {
                           ...s,
                           sessions: [
                             ...s.sessions,
-                            { date: new Date().toISOString(), minutes },
+                            { date: new Date().toISOString(), minutes, source: "manual" as const },
                           ].slice(-365),
                         }));
                         setNotice(

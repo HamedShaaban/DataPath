@@ -1,4 +1,4 @@
-import { nextIntroStep } from "@shared/intro-progress";
+import { nextStep, nextStepTopic } from "@shared/next-step";
 import { CatchUpPace } from "./CatchUpPace";
 import { progressEvidence } from "@shared/progress-evidence";
 import { WeeklyStudyPlan } from "./WeeklyStudyPlan";
@@ -50,12 +50,9 @@ export function LearningDashboard({
   const plan = makePlan(state);
   const evidence = progressEvidence(state);
   const done = plan.topics.filter(topic => topic.done).length;
-  const next = plan.topics.find(
-    topic =>
-      !topic.done &&
-      topic.prerequisites.every(id => state.completed.includes(id))
-  );
-  const intro = nextIntroStep(state);
+  const step = nextStep(state, plan);
+  const next = nextStepTopic(step);
+  const intro = step.kind === "basics" ? step.step : null;
   const first = intro !== null;
   const foundations = intro === "foundations";
   const week = dashboardWeek(state);
@@ -124,6 +121,11 @@ export function LearningDashboard({
                       "Start with a small table and one question. We’ll guide you through it.",
                       "ابدأ بجدول صغير وسؤال واحد. سنرشدك خطوة بخطوة."
                     )
+                  : step.kind === "review"
+                    ? t(
+                        "Revisit this topic, then practise it again before moving on.",
+                        "راجع هذا الموضوع ثم طبّقه مرة أخرى قبل أن تتابع."
+                      )
                   : next
                     ? t(
                         "Pick up the next topic in your path, then put it into practice.",
@@ -193,8 +195,8 @@ export function LearningDashboard({
           </button>
           <small>
             {t(
-              "Based on logged study sessions · resets Monday",
-              "بناءً على جلسات الدراسة المسجلة · يبدأ الاثنين"
+              "Lessons and checked exercises count automatically · resets Monday",
+              "الدروس والتمارين المصححة تُحتسب تلقائياً · يبدأ الاثنين"
             )}
           </small>
         </aside>
